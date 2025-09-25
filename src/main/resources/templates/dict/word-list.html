@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>단어/용어사전</title>
+  <style>
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      table-layout: fixed; /* 열 폭 고정 */
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* thead 중앙 정렬 + 배경 노란색 */
+    thead th {
+      text-align: center;
+      background-color: yellow;
+    }
+
+    /* tbody 배경 기본색 (노랑 제거) */
+    tbody td {
+      background-color: transparent; /* 기본 배경색 */
+    }
+
+    /* 열별 폭 지정 (선택사항) */
+    th:nth-child(1), td:nth-child(1) { width: 30px; }
+    th:nth-child(2), td:nth-child(2) { width: 100px; }
+    th:nth-child(3), td:nth-child(3) { width: 150px; }
+    th:nth-child(4), td:nth-child(4) { width: 100px; }
+    th:nth-child(5), td:nth-child(5) { width: 100px; }
+
+    /* 번호 컬럼 중앙 정렬 */
+    td.number-column {
+      text-align: center;
+    }
+  </style>
+
+</head>
+<body>
+<h3><a href="/meta/word-list">📗 단어사전</a></h3>
+
+<!-- 입력 폼 -->
+<form id="wordForm" style="margin-bottom: 20px;">
+  <label>한글단어: <input type="text" name="hangul"   id="hangulInput"  required></label>
+  <label>영문단어: <input type="text" name="eng"      id="engInput"     required></label>
+  <label>약어:    <input type="text" name="engShort" id="detailInput"  required></label>
+  <button type="button" id="saveBtn">저장</button>
+  <button type="reset">취소</button>
+</form>
+
+
+<table>
+  <thead>
+  <tr>
+    <th>번호</th>
+    <th>한글단어</th>
+    <th>영문단어</th>
+    <th>약어</th>
+    <th>작업</th>
+  </tr>
+  </thead>
+
+  <tbody>
+  <th:block th:each="master, masterStat : ${masters}">
+    <!-- ✅ detail이 있는 경우 -->
+    <th:block th:if="${!#lists.isEmpty(master.details)}">
+      <tr th:each="detail, stat : ${master.details}">
+        <!-- 첫 번째 detail 행에만 rowspan 출력 -->
+        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${masterStat.index + 1}" class="number-column"></td> <!-- 번호 -->
+        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${master.hangul}"></td>
+        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${master.eng}"></td>
+
+        <td>
+          <span class="detail-engShort" th:text="${detail.engShort}"></span>
+          <input type="text" class="edit-engShort" style="display:none;" th:value="${detail.engShort}"/>
+        </td>
+        <td class="actions" th:data-master-id="${master.id}" th:data-detail-id="${detail.id}">
+          <button type="button" class="btn-add">추가</button>
+          <button type="button" class="btn-edit">수정</button>
+          <button type="button" class="btn-delete">삭제</button>
+        </td>
+      </tr>
+    </th:block>
+
+    <!-- ✅ detail이 없는 경우 -->
+    <th:block th:if="${#lists.isEmpty(master.details)}">
+      <tr>
+        <td th:text="${masterStat.index + 1}" class="number-column"></td>
+        <td th:text="${master.hangul}"></td>
+        <td th:text="${master.eng}"></td>
+        <td>-</td>
+        <td class="actions" th:data-master-id="${master.id}">
+          <button type="button" class="btn-add">추가</button>
+          <button type="button" class="btn-master-delete">한글 삭제</button>
+        </td>
+      </tr>
+    </th:block>
+  </th:block>
+  </tbody>
+
+</table>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+
+    // ---------- 저장 기능 ----------
+    const saveBtn = document.getElementById("saveBtn");
+
+    saveBtn.addEventListener("click", () => {
+      const hangul   = document.getElementById("hangulInput").value.trim();
+      const eng      = document.getElementById("engInput").value.trim();
+      const engShort = document.getElementById("detailInput").value.trim();
+
+      if (!hangul || !eng || !engShort) {
+        alert("모든 항목을 입력해주세요.");
+        return;
+      }
+
+      // 1️⃣ master 생성
+      fetch('/meta/master', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hangul, eng })
+      })
+      .then(resp => resp.json())
+      .then(masterData => {
+        const masterId = masterData.id;
+
+        // 2️⃣ detail 생성
+        return fetch(`/meta/${masterId}/details`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ engShort: engShort, hangul })
+        });
+      })
+      .then(resp => {
+        if (!resp.ok) throw new Error("저장 실패");
+        // 3️⃣ 저장 후 전체 목록 새로고침
+        location.reload();
+      })
+      .catch(err => {
+        console.error(err);
+        alert("저장 실패");
+      });
+    });
+
+    // ---------- 추가 기능 ----------
+    document.querySelectorAll(".btn-add").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const masterId = btn.closest(".actions").dataset.masterId;
+        const newValue = prompt("새 약어를 입력하세요:");
+        if (!newValue) return;
+
+        fetch(`/meta/${masterId}/details`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ engShort: newValue })
+        })
+        .then(resp => {
+          if (!resp.ok) throw new Error("추가 실패");
+          location.reload(); // ✅ 새 row를 반영하기 위해 새로고침
+        })
+        .catch(err => alert(err));
+      });
+    });
+
+    // ---------- 한글(master) 삭제 기능 ----------
+    document.querySelectorAll(".btn-master-delete").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const masterId = btn.closest(".actions").dataset.masterId;
+        if (!confirm("선택한 <한글>을 삭제합니까?")) return;
+
+        fetch(`/meta/master/${masterId}`, {  // URL에 masterId 포함
+          method: "DELETE"
+        })
+        .then(resp => {
+          if (!resp.ok) throw new Error("삭제 실패");
+          location.reload(); // 삭제 후 목록 새로고침
+        })
+        .catch(err => alert(err));
+      });
+    });
+
+
+    // ---------- 수정 기능 ----------
+    document.querySelectorAll(".btn-edit").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const actions = btn.closest(".actions");
+        const detailId = actions.dataset.detailId;
+        const row = btn.closest("tr");
+        const span = row.querySelector(".detail-engShort");
+        const input = row.querySelector(".edit-engShort");
+
+        if (btn.textContent === "수정") {
+          span.style.display = "none";
+          input.style.display = "inline";
+          btn.textContent = "저장";
+        } else {
+          const newValue = input.value.trim();
+          if (!newValue) { alert("약어를 입력하세요."); return; }
+
+          fetch(`/meta/detail/${detailId}/update`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `engShort=${encodeURIComponent(newValue)}`
+          })
+          .then(resp => {
+            if (!resp.ok) throw new Error("저장 실패");
+            span.textContent = newValue;
+            span.style.display = "inline";
+            input.style.display = "none";
+            btn.textContent = "수정";
+          })
+          .catch(err => alert(err));
+        }
+      });
+    });
+
+    // ---------- 삭제 기능 ----------
+    document.querySelectorAll(".btn-delete").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!confirm("선택한 <약어>를 삭제합니까?")) return;
+
+        const actions = btn.closest(".actions");
+        const detailId = actions.dataset.detailId;
+        const row = btn.closest("tr");
+        const tbody = row.parentElement;
+        const masterId = actions.dataset.masterId;
+
+        // 같은 master의 모든 row
+        let masterRows = Array.from(tbody.querySelectorAll("tr"))
+          .filter(tr => tr.querySelector(`[data-master-id="${masterId}"]`));
+
+        fetch(`/meta/detail/${detailId}/delete`, { method: "POST" })
+          .then(resp => {
+            if (!resp.ok) throw new Error("삭제 실패");
+
+            // 삭제 후 재조회
+            masterRows = Array.from(tbody.querySelectorAll("tr"))
+              .filter(tr => tr.querySelector(`[data-master-id="${masterId}"]`));
+
+            if (masterRows.length > 1) {
+              // ✅ 여러 detail 있는 경우
+              const firstDetailRow = masterRows[0];
+              const idxToDelete = masterRows.indexOf(row);
+
+              if (idxToDelete === 0) {
+                // 첫 번째 detail 삭제 시 아래 row 위로 이동
+                for (let i = 1; i < masterRows.length; i++) {
+                  const srcRow = masterRows[i];
+                  const tgtRow = masterRows[i - 1];
+
+                  // detail-engShort 값 이동
+                  const srcSpan = srcRow.querySelector(".detail-engShort");
+                  const tgtSpan = tgtRow.querySelector(".detail-engShort");
+                  tgtSpan.textContent = srcSpan.textContent;
+
+                  // actions 데이터(detailId) 이동
+                  const srcActions = srcRow.querySelector(".actions");
+                  const tgtActions = tgtRow.querySelector(".actions");
+                  tgtActions.dataset.detailId = srcActions.dataset.detailId;
+                }
+                // 마지막 row 삭제
+                masterRows[masterRows.length - 1].remove();
+              } else {
+                // 첫 번째가 아닌 다른 row 삭제
+                row.remove();
+              }
+
+              // rowspan td 감소
+              const firstRow = masterRows[0];
+              if (firstRow) {
+                firstRow.querySelectorAll("td[rowspan]").forEach(td => {
+                  let current = parseInt(td.getAttribute("rowspan"), 10);
+                  if (current > 1) {
+                    td.setAttribute("rowspan", current - 1);
+                  } else {
+                    td.removeAttribute("rowspan");
+                  }
+                });
+              }
+
+            } else if (masterRows.length === 1) {
+              // ✅ 마지막 detail 삭제
+              const lastRow = masterRows[0];
+              const detailSpan = lastRow.querySelector(".detail-engShort");
+              if (detailSpan) detailSpan.textContent = "-";
+
+              // 버튼: 추가만 보이도록
+              const actionTd = lastRow.querySelector(".actions");
+              if (actionTd) {
+                actionTd.innerHTML = `<button type="button" class="btn-add">추가</button> <button type="button" class="btn-master-delete">한글 삭제</button>`;
+                actionTd.dataset.masterId = masterId;
+
+                // 추가 버튼 이벤트 재등록
+                const addBtn       = actionTd.querySelector(".btn-add");
+                const masterDelBtn = actionTd.querySelector(".btn-master-delete");
+                if (addBtn) {
+                  addBtn.addEventListener("click", () => {
+                    const newValue = prompt("새 약어를 입력하세요:");
+                    if (!newValue) return;
+
+                    fetch(`/meta/${masterId}/details`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ engShort: newValue })
+                    })
+                    .then(resp => {
+                      if (!resp.ok) throw new Error("추가 실패");
+                      location.reload();
+                    })
+                    .catch(err => alert(err));
+                  });
+                }
+
+                // ---------- 한글(master) 삭제 기능 ----------
+                if (masterDelBtn) {
+                  masterDelBtn.addEventListener("click", () => {
+                    const masterId = masterDelBtn.closest(".actions").dataset.masterId;
+                    if (!confirm("선택한 <한글>을 삭제합니까?")) return;
+
+                    fetch(`/meta/master/${masterId}`, {  // URL에 masterId 포함
+                      method: "DELETE"
+                    })
+                    .then(resp => {
+                      if (!resp.ok) throw new Error("삭제 실패");
+                      location.reload(); // 삭제 후 목록 새로고침
+                    })
+                    .catch(err => alert(err));
+                  });
+                }
+              }
+            }
+          })
+          .catch(err => alert(err));
+      });
+    });
+
+  });
+</script>
+
+</body>
+</html>

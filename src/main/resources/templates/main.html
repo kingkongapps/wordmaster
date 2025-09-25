@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>단어/용어사전</title>
+  <style>
+    /* 전체 화면 100% */
+    html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        width: 100%;
+        overflow: hidden; /* 최상위 스크롤 제거 */
+        font-family: Arial, sans-serif;
+    }
+
+    /* 왼쪽, 오른쪽 iframe 컨테이너 */
+    .container {
+        display: flex;
+        height: 100%;
+        width: 100%;
+    }
+
+  .left {
+      flex: 5; /* 30% 비율 */
+      border: 1px solid #333;
+      box-sizing: border-box;
+  }
+
+  .right {
+      flex: 5; /* 70% 비율 */
+      border: 1px solid #333;
+      box-sizing: border-box;
+  }
+
+    iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- 왼쪽 단어사전 iframe -->
+  <div class="left">
+    <iframe src="/meta/word-list" name="wordFrame"></iframe>
+  </div>
+
+  <!-- 오른쪽 용어사전 iframe -->
+  <div class="right">
+    <iframe src="/meta/term-list" name="termFrame"></iframe>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,270 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>단어/용어사전</title>
+  <style>
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      table-layout: fixed; /* 열 폭 고정 */
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* thead 중앙 정렬 + 배경 노란색 */
+    thead th {
+      text-align: center;
+      background-color: yellow;
+    }
+
+    /* tbody 배경 기본색 (노랑 제거) */
+    tbody td {
+      background-color: transparent; /* 기본 배경색 */
+    }
+
+    /* 열별 폭 지정 (선택사항) */
+    th:nth-child(1), td:nth-child(1) { width: 30px; }
+    th:nth-child(2), td:nth-child(2) { width: 100px; }
+    th:nth-child(3), td:nth-child(3) { width: 150px; }
+    th:nth-child(4), td:nth-child(4) { width: 150px; }
+    th:nth-child(5), td:nth-child(5) { width: 150px; }
+
+    /* 번호 컬럼 중앙 정렬 */
+    td.number-column {
+      text-align: center;
+    }
+
+    .term-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed; /* 폭을 정확히 반영하도록 설정 (권장) */
+      margin-bottom: 10px;
+      }
+
+    .term-table td {
+      padding: 5px;
+    }
+
+    /* 각 열의 폭 지정 */
+    .term-table td:nth-child(1) { width: 100px; }
+    .term-table td:nth-child(2) { width: 250px; }
+    .term-table td:nth-child(3) { width: 100px; }
+    .term-table td:nth-child(4) { width: 250px; }
+
+    a {
+      color: red;
+    }
+  </style>
+
+</head>
+<body>
+<!-- 오른쪽 : 용어사전 (샘플 테이블) -->
+<div>
+  <h3><a href="/meta/term-list">📗 용어사전</a></h3>
+
+  <!-- 입력 폼 -->
+  <form id="termForm" style="margin-bottom: 20px;">
+    <table class="term-table">
+      <tr>
+        <td>용어(한글):</td>
+        <td><input type="text" name="hangul"  id="hangulInput" required size="30"></td>
+        <td>용어(영문):</td>
+        <td><input type="text" name="eng"     id="engInput" readonly size="30"></td>
+      </tr>
+      <tr>
+        <td>미등록 단어:</td>
+        <td colspan="3"><span id="unregister_word">**(괄호)안의 단어를 눌러 단어사전을 등록해 주세요**</span></td>
+      </tr>
+    </table>
+    <button type="button" id="saveBtn">저장</button>
+    <button type="reset">취소</button>
+  </form>
+
+  <table id="resultTable">
+    <thead>
+    <tr>
+      <th>번호</th>
+      <th>용어(한글)</th>
+      <th>용어(대문자)</th>
+      <th>용어(CamelCase)</th>
+      <th>용어(SnakeCase)</th>
+    </tr>
+    </thead>
+
+    <tbody>
+      <tr th:each="term, termStat : ${terms}">
+        <td th:text="${termStat.index + 1}" class="number-column"></td> <!-- 번호 -->
+        <td th:text="${term.termHangul}"></td>
+        <td th:text="${term.termEng}"></td>
+        <td th:text="${term.termCamel}"></td>
+        <td th:text="${term.termSnake}"></td>
+      </tr>
+    </tbody>
+  </table>
+
+</div>
+
+<script>
+  const input    = document.getElementById("hangulInput");
+  const engInput = document.getElementById("engInput");
+  const tbody    = document.querySelector("#resultTable tbody");
+  const saveBtn  = document.getElementById("saveBtn");
+  const unregisterWord = document.getElementById("unregister_word");
+
+  let debounceTimer = null;
+
+  input.addEventListener("input", function() {
+    const query = input.value.trim();
+    clearTimeout(debounceTimer);
+
+    console.log('query=' + query);
+
+    debounceTimer = setTimeout(async() => {
+      if(query.length === 0) {
+        tbody.innerHtml = "";
+        return;
+      }
+
+      try {
+        const response = await fetch(`/terms/search?query=${encodeURIComponent(query)}`);
+        const data = await response.json();
+
+        tbody.innerHTML = "";
+        if( data.length === 0 ) {
+          tbody.innerHTML = '<tr><td colspan="5">검색 결과가 없습니다.</td></tr>';
+        } else {
+          data.forEach((item, index) => {
+            const camel = toCamelCase(item.termEng);
+            const snake = toSnakeCase(item.termEng);
+
+            const row = `
+              <tr>
+                <td>${index + 1}</td>
+                <td>${item.termHangul}</td>
+                <td>${item.termEng}</td>
+                <td>${camel}</td>
+                <td>${snake}</td>
+              </tr>`;
+            tbody.innerHTML += row;
+          });
+        }
+      } catch(e) {
+        console.error("검색 요청 실패:", e);
+      }
+
+      //단어 찾기..
+      try {
+        const response = await fetch(`/terms/words?query=${encodeURIComponent(query)}`);
+        const data = await response.json();
+
+        console.log(data);
+
+        engInput.value           = data.termEng;
+        unregisterWord.innerHTML = data.termNoWordLink + (data.noWordFound === "Y" ? "&nbsp;&nbsp; <- (괄호)안의 단어를 눌러 단어사전을 등록해 주세요." : "");
+        // 미등록 단어가 있으면 버튼을 활성화, 모두 등록되었으면 비활성화
+        saveBtn.disabled = (data.noWordFound === "Y" ? true : false);
+
+      } catch(e) {
+        console.error("단어검색 요청 실패:", e);
+      }
+
+    }, 300);
+  });
+
+  //saveBtn
+  saveBtn.addEventListener("click", async () => {
+    const hangul = document.getElementById("hangulInput").value.trim();
+    const eng    = document.getElementById("engInput").value.trim();
+
+    if (!hangul) {
+      alert("용어(한글)를 입력하세요.");
+      return;
+    }
+
+    // JSON 데이터 생성
+    const data = { termHangul : hangul, termEng : eng };
+
+    try {
+      const response = await fetch("/terms", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+
+      if (response.ok) {
+        alert("저장 되었습니다!");
+        document.getElementById("termForm").reset();
+        //
+        try {
+          const response = await fetch(`/terms/search?query=${encodeURIComponent(hangul)}`);
+          const data = await response.json();
+
+          tbody.innerHTML = "";
+          if( data.length === 0 ) {
+            tbody.innerHTML = '<tr><td colspan="5">검색 결과가 없습니다.</td></tr>';
+          } else {
+            data.forEach((item, index) => {
+              const camel = toCamelCase(item.termEng);
+              const snake = toSnakeCase(item.termEng);
+
+              const row = `
+                <tr>
+                  <td>${index + 1}</td>
+                  <td>${item.termHangul}</td>
+                  <td>${item.termEng}</td>
+                  <td>${camel}</td>
+                  <td>${snake}</td>
+                </tr>`;
+              tbody.innerHTML += row;
+            });
+          }
+        } catch(e) {
+          console.error("검색 요청 실패:", e);
+        }
+
+      } else {
+        const error = await response.text();
+        alert("저장 실패: " + error);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("요청 중 오류가 발생했습니다.");
+    }
+  });
+
+  function toCamelCase(str) {
+    return str
+      .toLowerCase()
+      .split('_')
+      .map((word, index) =>
+        index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)
+      )
+      .join('');
+  }
+
+  function toSnakeCase(str) {
+    return str.toLowerCase();
+  }
+
+  function sendToWord(value) {
+    // 부모 페이지의 iframe 참조
+    const wordFrame = parent.frames['wordFrame'];
+
+    // word-list DOM 접근
+    const input = wordFrame.document.getElementById('hangulInput');
+    if (input) {
+      input.value = value;
+    }
+  }
+</script>
+</body>
+</html>
