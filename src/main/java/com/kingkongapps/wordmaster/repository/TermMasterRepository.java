@@ -11,7 +11,16 @@ import java.util.List;
 public interface TermMasterRepository extends JpaRepository<TermMaster, Long> {
     // 영문/한글로 검색 기능 (선택사항)
     List<TermMaster> findByTermEngContainingOrTermHangulContaining(String eng, String hangul);
+
     List<TermMaster> findAllByOrderByTermEngAsc();
+
     List<TermMaster> findAllByOrderByTermHangulAsc();
+    List<TermMaster> findByDelYnOrderByTermHangulAsc(String delYn);
     List<TermMaster> findByTermHangulContainingOrderByTermHangul(String hangul);
+
+    List<TermMaster> findByTermHangulAndDelYnOrderByTermHangulAsc(String hangul, String delYn);
+    List<TermMaster> findByTermHangulContainingAndDelYnOrderByTermHangulAsc(String termHangul, String delYn);
+
+    List<TermMaster> findByDelYnOrderByLastUpdateDesc(String delYn);
+
 }

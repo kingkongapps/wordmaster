@@ -1,6 +1,6 @@
 package com.kingkongapps.wordmaster.util;
 
-public class StringConverter {
+public class StringUtil {
 
     // ✅ snake_case → camelCase 변환
     public static String toCamelCase(String str) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
-  <title>단어/용어사전</title>
+  <title>단어사전</title>
   <style>
     table {
       border-collapse: collapse;
@@ -11,7 +11,7 @@
 
     th, td {
       border: 1px solid #ccc;
-      padding: 8px;
+      padding: 5px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -29,320 +29,437 @@
     }
 
     /* 열별 폭 지정 (선택사항) */
-    th:nth-child(1), td:nth-child(1) { width: 30px; }
-    th:nth-child(2), td:nth-child(2) { width: 100px; }
-    th:nth-child(3), td:nth-child(3) { width: 150px; }
-    th:nth-child(4), td:nth-child(4) { width: 100px; }
-    th:nth-child(5), td:nth-child(5) { width: 100px; }
+    th:nth-child(1), td:nth-child(1) { width: 20px; }
+    th:nth-child(2), td:nth-child(2) { width: 80px; }
+    th:nth-child(3), td:nth-child(3) { width: 120px; }
+    th:nth-child(4), td:nth-child(4) { width: 80px; }
+    th:nth-child(5), td:nth-child(5) { width: 60px; }
 
     /* 번호 컬럼 중앙 정렬 */
-    td.number-column {
+    td.center-column {
       text-align: center;
     }
-  </style>
 
-</head>
-<body>
-<h3><a href="/meta/word-list">📗 단어사전</a></h3>
-
-<!-- 입력 폼 -->
-<form id="wordForm" style="margin-bottom: 20px;">
-  <label>한글단어: <input type="text" name="hangul"   id="hangulInput"  required></label>
-  <label>영문단어: <input type="text" name="eng"      id="engInput"     required></label>
-  <label>약어:    <input type="text" name="engShort" id="detailInput"  required></label>
-  <button type="button" id="saveBtn">저장</button>
-  <button type="reset">취소</button>
-</form>
-
-
-<table>
-  <thead>
-  <tr>
-    <th>번호</th>
-    <th>한글단어</th>
-    <th>영문단어</th>
-    <th>약어</th>
-    <th>작업</th>
-  </tr>
-  </thead>
-
-  <tbody>
-  <th:block th:each="master, masterStat : ${masters}">
-    <!-- ✅ detail이 있는 경우 -->
-    <th:block th:if="${!#lists.isEmpty(master.details)}">
-      <tr th:each="detail, stat : ${master.details}">
-        <!-- 첫 번째 detail 행에만 rowspan 출력 -->
-        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${masterStat.index + 1}" class="number-column"></td> <!-- 번호 -->
-        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${master.hangul}"></td>
-        <td th:if="${stat.index == 0}" th:rowspan="${#lists.size(master.details)}" th:text="${master.eng}"></td>
-
-        <td>
-          <span class="detail-engShort" th:text="${detail.engShort}"></span>
-          <input type="text" class="edit-engShort" style="display:none;" th:value="${detail.engShort}"/>
-        </td>
-        <td class="actions" th:data-master-id="${master.id}" th:data-detail-id="${detail.id}">
-          <button type="button" class="btn-add">추가</button>
-          <button type="button" class="btn-edit">수정</button>
-          <button type="button" class="btn-delete">삭제</button>
-        </td>
-      </tr>
-    </th:block>
-
-    <!-- ✅ detail이 없는 경우 -->
-    <th:block th:if="${#lists.isEmpty(master.details)}">
-      <tr>
-        <td th:text="${masterStat.index + 1}" class="number-column"></td>
-        <td th:text="${master.hangul}"></td>
-        <td th:text="${master.eng}"></td>
-        <td>-</td>
-        <td class="actions" th:data-master-id="${master.id}">
-          <button type="button" class="btn-add">추가</button>
-          <button type="button" class="btn-master-delete">한글 삭제</button>
-        </td>
-      </tr>
-    </th:block>
-  </th:block>
-  </tbody>
-
-</table>
-
-<script>
-  document.addEventListener("DOMContentLoaded", () => {
-
-    // ---------- 저장 기능 ----------
-    const saveBtn = document.getElementById("saveBtn");
-
-    saveBtn.addEventListener("click", () => {
-      const hangul   = document.getElementById("hangulInput").value.trim();
-      const eng      = document.getElementById("engInput").value.trim();
-      const engShort = document.getElementById("detailInput").value.trim();
-
-      if (!hangul || !eng || !engShort) {
-        alert("모든 항목을 입력해주세요.");
-        return;
+    /* search form */
+    .word-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed; /* 폭을 정확히 반영하도록 설정 (권장) */
+      margin-bottom: 10px;
       }
 
-      // 1️⃣ master 생성
-      fetch('/meta/master', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hangul, eng })
-      })
-      .then(resp => resp.json())
-      .then(masterData => {
-        const masterId = masterData.id;
+    .word-table td {
+      padding: 5px;
+    }
 
-        // 2️⃣ detail 생성
-        return fetch(`/meta/${masterId}/details`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ engShort: engShort, hangul })
-        });
-      })
-      .then(resp => {
-        if (!resp.ok) throw new Error("저장 실패");
-        // 3️⃣ 저장 후 전체 목록 새로고침
-        location.reload();
-      })
-      .catch(err => {
-        console.error(err);
-        alert("저장 실패");
-      });
+    /* 각 열의 폭 지정 */
+    .word-table td:nth-child(1) { width: 75px; }
+    .word-table td:nth-child(2) { width: 200px; }
+    .word-table td:nth-child(3) { width: 85px; }
+    .word-table td:nth-child(4) { width: 200px; }
+
+    .num-with-icons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px; /* 번호와 아이콘 간격 */
+    }
+
+    .num-with-icons span {
+      font-weight: bold;
+      margin-right: 1px;
+    }
+
+    .action-icon {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .action-icon:hover {
+      transform: scale(1.15);
+    }
+
+    .icon-btn {
+      background: none;      /* 배경 제거 */
+      border: none;          /* 테두리 제거 */
+      padding: 0;            /* 여백 제거 */
+      margin: 0 4px;         /* 아이콘 간격 */
+      cursor: pointer;       /* 클릭 커서 */
+    }
+
+    .action-icon {
+      width: 16px;
+      height: 16px;
+      vertical-align: middle;
+      transition: transform 0.2s;
+    }
+
+    .icon-btn:hover .action-icon {
+      transform: scale(1.15);
+    }
+
+    /* 정렬 가능한 헤더 스타일 */
+    th.sortable {
+      cursor: pointer;
+      color: #0077cc;
+      text-decoration: underline;
+      position: relative;
+      user-select: none;
+    }
+
+    th.sortable:hover {
+      color: #005999;
+    }
+
+    /* 화살표 표시 */
+    .sort-indicator {
+      font-size: 12px;
+      margin-left: 4px;
+      color: #555;
+    }
+
+  </style>
+</head>
+
+<body>
+<div>
+  <h3><a href="/words/word-list">📗 단어사전</a></h3>
+
+  <!-- 입력 폼 -->
+  <form id="wordForm" style="margin-bottom: 20px;">
+    <table class="word-table">
+      <tr>
+        <td>한글단어:</td>
+        <td><input type="text" name="hangul" id="hangulInput" required size="25"></td>
+        <td>영문단어:</td>
+        <td><input type="text" name="eng" id="engInput" required size="25"></td>
+      </tr>
+      <tr>
+        <td>영문(약어):</td>
+        <td colspan="3"><input type="text" name="engShort" id="engShortInput" required size="25"></td>
+      </tr>
+    </table>
+
+    <!-- ✅ 버튼 및 라디오 버튼 한 줄 배치 -->
+    <div style="margin-top: 10px; display: flex; align-items: center; gap: 20px;">
+      <div>
+        <button type="button" id="saveBtn">저장</button>
+        <button type="reset">취소</button>
+      </div>
+
+      <!-- ✅ 라디오 버튼 그룹 -->
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <label>
+          <input type="radio" name="delYnFilter" id="normalRadio" value="N" checked>
+          정상건 조회
+        </label>
+        <label>
+          <input type="radio" name="delYnFilter" id="deleteRadio" value="Y">
+          삭제건 조회
+        </label>
+      </div>
+    </div>
+  </form>
+
+  <table id="resultTable">
+    <thead>
+    <tr>
+      <th>No.</th>
+      <th class="sortable" data-key="hangul">한글단어 <span class="sort-indicator"></span></th>
+      <th class="sortable" data-key="eng">영문단어 <span class="sort-indicator"></span></th>
+      <th>영문(약어)</th>
+      <th class="sortable" data-key="lastUpdate">최종수정일 <span class="sort-indicator"></span></th>
+    </tr>
+    </thead>
+
+    <tbody>
+    <tr th:each="word, wordStat : ${words}" th:data-word-id="${word.id}">
+      <td th:text="${wordStat.index + 1}" class="center-column"></td>
+
+      <!-- 삭제 버튼 + 텍스트 -->
+      <td>
+        <button type="button" class="icon-btn btn-delete">
+          <img th:src="@{/img/delete.png}" alt="삭제" class="action-icon"/>
+        </button>
+        <span class="word-hangul" th:text="${word.hangul}"></span>
+      </td>
+
+      <td th:text="${word.eng}"></td>
+      <td th:text="${word.engShort}"></td>
+      <td th:text="${word.lastUpdate}" class="center-column"></td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  const hanInput = document.getElementById("hangulInput");
+  const engInput = document.getElementById("engInput");
+  const engShort = document.getElementById("engShortInput");
+  const tbody    = document.querySelector("#resultTable tbody");
+  const saveBtn  = document.getElementById("saveBtn");
+  const radioButtons = document.querySelectorAll('input[name="delYnFilter"]');
+
+  // ✅ 라디오 버튼 클릭 시 조회 이벤트 등록
+  radioButtons.forEach(radio => {
+    radio.addEventListener("change", () => {
+      loadWordList();
     });
-
-    // ---------- 추가 기능 ----------
-    document.querySelectorAll(".btn-add").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const masterId = btn.closest(".actions").dataset.masterId;
-        const newValue = prompt("새 약어를 입력하세요:");
-        if (!newValue) return;
-
-        fetch(`/meta/${masterId}/details`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engShort: newValue })
-        })
-        .then(resp => {
-          if (!resp.ok) throw new Error("추가 실패");
-          location.reload(); // ✅ 새 row를 반영하기 위해 새로고침
-        })
-        .catch(err => alert(err));
-      });
-    });
-
-    // ---------- 한글(master) 삭제 기능 ----------
-    document.querySelectorAll(".btn-master-delete").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const masterId = btn.closest(".actions").dataset.masterId;
-        if (!confirm("선택한 <한글>을 삭제합니까?")) return;
-
-        fetch(`/meta/master/${masterId}`, {  // URL에 masterId 포함
-          method: "DELETE"
-        })
-        .then(resp => {
-          if (!resp.ok) throw new Error("삭제 실패");
-          location.reload(); // 삭제 후 목록 새로고침
-        })
-        .catch(err => alert(err));
-      });
-    });
-
-
-    // ---------- 수정 기능 ----------
-    document.querySelectorAll(".btn-edit").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const actions = btn.closest(".actions");
-        const detailId = actions.dataset.detailId;
-        const row = btn.closest("tr");
-        const span = row.querySelector(".detail-engShort");
-        const input = row.querySelector(".edit-engShort");
-
-        if (btn.textContent === "수정") {
-          span.style.display = "none";
-          input.style.display = "inline";
-          btn.textContent = "저장";
-        } else {
-          const newValue = input.value.trim();
-          if (!newValue) { alert("약어를 입력하세요."); return; }
-
-          fetch(`/meta/detail/${detailId}/update`, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: `engShort=${encodeURIComponent(newValue)}`
-          })
-          .then(resp => {
-            if (!resp.ok) throw new Error("저장 실패");
-            span.textContent = newValue;
-            span.style.display = "inline";
-            input.style.display = "none";
-            btn.textContent = "수정";
-          })
-          .catch(err => alert(err));
-        }
-      });
-    });
-
-    // ---------- 삭제 기능 ----------
-    document.querySelectorAll(".btn-delete").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (!confirm("선택한 <약어>를 삭제합니까?")) return;
-
-        const actions = btn.closest(".actions");
-        const detailId = actions.dataset.detailId;
-        const row = btn.closest("tr");
-        const tbody = row.parentElement;
-        const masterId = actions.dataset.masterId;
-
-        // 같은 master의 모든 row
-        let masterRows = Array.from(tbody.querySelectorAll("tr"))
-          .filter(tr => tr.querySelector(`[data-master-id="${masterId}"]`));
-
-        fetch(`/meta/detail/${detailId}/delete`, { method: "POST" })
-          .then(resp => {
-            if (!resp.ok) throw new Error("삭제 실패");
-
-            // 삭제 후 재조회
-            masterRows = Array.from(tbody.querySelectorAll("tr"))
-              .filter(tr => tr.querySelector(`[data-master-id="${masterId}"]`));
-
-            if (masterRows.length > 1) {
-              // ✅ 여러 detail 있는 경우
-              const firstDetailRow = masterRows[0];
-              const idxToDelete = masterRows.indexOf(row);
-
-              if (idxToDelete === 0) {
-                // 첫 번째 detail 삭제 시 아래 row 위로 이동
-                for (let i = 1; i < masterRows.length; i++) {
-                  const srcRow = masterRows[i];
-                  const tgtRow = masterRows[i - 1];
-
-                  // detail-engShort 값 이동
-                  const srcSpan = srcRow.querySelector(".detail-engShort");
-                  const tgtSpan = tgtRow.querySelector(".detail-engShort");
-                  tgtSpan.textContent = srcSpan.textContent;
-
-                  // actions 데이터(detailId) 이동
-                  const srcActions = srcRow.querySelector(".actions");
-                  const tgtActions = tgtRow.querySelector(".actions");
-                  tgtActions.dataset.detailId = srcActions.dataset.detailId;
-                }
-                // 마지막 row 삭제
-                masterRows[masterRows.length - 1].remove();
-              } else {
-                // 첫 번째가 아닌 다른 row 삭제
-                row.remove();
-              }
-
-              // rowspan td 감소
-              const firstRow = masterRows[0];
-              if (firstRow) {
-                firstRow.querySelectorAll("td[rowspan]").forEach(td => {
-                  let current = parseInt(td.getAttribute("rowspan"), 10);
-                  if (current > 1) {
-                    td.setAttribute("rowspan", current - 1);
-                  } else {
-                    td.removeAttribute("rowspan");
-                  }
-                });
-              }
-
-            } else if (masterRows.length === 1) {
-              // ✅ 마지막 detail 삭제
-              const lastRow = masterRows[0];
-              const detailSpan = lastRow.querySelector(".detail-engShort");
-              if (detailSpan) detailSpan.textContent = "-";
-
-              // 버튼: 추가만 보이도록
-              const actionTd = lastRow.querySelector(".actions");
-              if (actionTd) {
-                actionTd.innerHTML = `<button type="button" class="btn-add">추가</button> <button type="button" class="btn-master-delete">한글 삭제</button>`;
-                actionTd.dataset.masterId = masterId;
-
-                // 추가 버튼 이벤트 재등록
-                const addBtn       = actionTd.querySelector(".btn-add");
-                const masterDelBtn = actionTd.querySelector(".btn-master-delete");
-                if (addBtn) {
-                  addBtn.addEventListener("click", () => {
-                    const newValue = prompt("새 약어를 입력하세요:");
-                    if (!newValue) return;
-
-                    fetch(`/meta/${masterId}/details`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ engShort: newValue })
-                    })
-                    .then(resp => {
-                      if (!resp.ok) throw new Error("추가 실패");
-                      location.reload();
-                    })
-                    .catch(err => alert(err));
-                  });
-                }
-
-                // ---------- 한글(master) 삭제 기능 ----------
-                if (masterDelBtn) {
-                  masterDelBtn.addEventListener("click", () => {
-                    const masterId = masterDelBtn.closest(".actions").dataset.masterId;
-                    if (!confirm("선택한 <한글>을 삭제합니까?")) return;
-
-                    fetch(`/meta/master/${masterId}`, {  // URL에 masterId 포함
-                      method: "DELETE"
-                    })
-                    .then(resp => {
-                      if (!resp.ok) throw new Error("삭제 실패");
-                      location.reload(); // 삭제 후 목록 새로고침
-                    })
-                    .catch(err => alert(err));
-                  });
-                }
-              }
-            }
-          })
-          .catch(err => alert(err));
-      });
-    });
-
   });
+
+  //검색 수행...
+  let debounceTimer = null;
+
+  hanInput.addEventListener("input", function() {
+    const query = hanInput.value.trim();
+    clearTimeout(debounceTimer);
+
+    console.log('query=' + query);
+
+    debounceTimer = setTimeout(async() => {
+      try {
+        const response = await fetch(`/words/search?delYn=N&query=${encodeURIComponent(query)}`);
+        const data = await response.json();
+
+        saveBtn.disabled = ( data.length === 0 ? false : true);
+        document.getElementById("normalRadio").checked = true;
+
+        refreshTable(data);
+
+      } catch(e) {
+        console.error("검색 요청 실패:", e);
+      }
+    }, 300);
+  });
+
+  //저장...
+  saveBtn.addEventListener("click", async () => {
+    const hangul   = document.getElementById("hangulInput").value.trim();
+    const eng      = document.getElementById("engInput").value.trim();
+    const engShort = document.getElementById("engShortInput").value.trim();
+
+    if (!hangul || !eng || !engShort) {
+      alert("모든 항목을 입력해주세요.");
+      return;
+    }
+
+    const data = { hangul: hangul, eng: eng, engShort: engShort };
+
+    try {
+      let response;
+
+      // ✅ 신규 등록 (POST)
+      response = await fetch("/words/master", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+
+      if (response.ok) {
+//          alert("저장 되었습니다!");
+        document.getElementById("wordForm").reset();
+
+        // ✅ 테이블 갱신 함수 호출 (기존 검색 로직 재사용)
+        const response2 = await fetch(`/words/search?delYn=N&query=${encodeURIComponent(hangul)}`);
+        const data2 = await response2.json();
+        refreshTable(data2);
+      } else {
+        const error = await response.text();
+        alert("저장 실패: " + error);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("요청 중 오류가 발생했습니다.");
+    }
+  });
+
+  async function refreshTable(data) {
+    tbody.innerHTML = "";
+
+    if (data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" align="center">검색 결과가 없습니다.</td></tr>';
+      return;
+    }
+
+    data.forEach((item, index) => {
+      const row = document.createElement("tr");
+      row.setAttribute("data-word-id", item.id);
+
+      // ✅ delYn === 'Y'이면 삭제 상태
+      const isDeleted = item.delYn === "Y";
+
+      // ✅ 번호
+      const tdNo = document.createElement("td");
+      tdNo.classList.add("center-column");
+      tdNo.textContent = index + 1;
+      row.appendChild(tdNo);
+
+      // ✅ 한글 단어(삭제 버튼 + span)
+      const tdHangul = document.createElement("td");
+
+      // 삭제 버튼
+      const deleteBtn = document.createElement("button");
+      if (!isDeleted) {
+        deleteBtn.type = "button";
+        deleteBtn.classList.add("icon-btn", "btn-delete");
+
+        const img = document.createElement("img");
+        img.src = "/img/delete.png";
+        img.alt = "삭제";
+        img.classList.add("action-icon");
+        deleteBtn.appendChild(img);
+      }
+
+      // ✅ 단어 span
+      const span = document.createElement("span");
+      span.classList.add("word-hangul");
+      span.style.cursor = "pointer";
+
+      // 🔥 삭제건이면 빨간색 + 취소선
+      if (isDeleted) {
+        span.style.color = "red";
+        span.style.textDecoration = "line-through";
+      }
+      span.textContent = item.hangul;
+
+      if (!isDeleted) {
+        tdHangul.appendChild(deleteBtn);
+      }
+      tdHangul.appendChild(span);
+      row.appendChild(tdHangul);
+
+      // ✅ 영문 단어
+      const tdEng = document.createElement("td");
+      tdEng.textContent = item.eng;
+
+      if (isDeleted) {
+        tdEng.style.color = "red";
+        tdEng.style.textDecoration = "line-through";
+      }
+      row.appendChild(tdEng);
+
+      // ✅ 영문 약어
+      const tdEngShort = document.createElement("td");
+      tdEngShort.textContent = item.engShort;
+
+      if (isDeleted) {
+        tdEngShort.style.color = "red";
+        tdEngShort.style.textDecoration = "line-through";
+      }
+      row.appendChild(tdEngShort);
+
+      // ✅ 최종 수정일
+      const tdDate = document.createElement("td");
+      tdDate.classList.add("center-column");
+      tdDate.textContent = item.lastUpdate;
+
+      if (isDeleted) {
+        tdDate.style.color = "red";
+        tdDate.style.textDecoration = "line-through";
+      }
+      row.appendChild(tdDate);
+
+      tbody.appendChild(row);
+    });
+  }
+
+  // ✅ 삭제 버튼 클릭 처리
+  tbody.addEventListener("click", async (e) => {
+    if (e.target.closest(".btn-delete")) {
+      const row = e.target.closest("tr");
+      const masterId = row.getAttribute("data-word-id");
+      const hangul = row.querySelector(".word-hangul")?.textContent.trim() || "(단어가 없음)";
+
+      // ✅ 한글명을 포함한 확인 메시지
+      if (confirm(`< ${hangul} > 단어를 삭제 합니까?`)) {
+        try {
+          const response = await fetch(`/words/master/${masterId}`, { method: "DELETE" });
+
+          console.log(response);
+
+          if (response.ok) {
+            alert("삭제 되었습니다.");
+            row.remove(); // UI에서 즉시 삭제
+          } else {
+            const error = await response.text();
+            alert("삭제 실패: " + error);
+          }
+        } catch (err) {
+          console.error(err);
+          alert("삭제 중 오류 발생");
+        }
+      }
+    }
+  });
+
+  // ✅ 정렬 기능
+  const headers = document.querySelectorAll("#resultTable thead th.sortable");
+  let sortState = {}; // { key: 'asc' or 'desc' }
+
+  headers.forEach(header => {
+    header.style.cursor = "pointer";
+    header.addEventListener("click", () => {
+      const key = header.dataset.key;
+      const currentOrder = sortState[key] === "asc" ? "desc" : "asc";
+      sortState = { [key]: currentOrder }; // 하나만 유지
+
+      // ✅ 모든 화살표 초기화
+      document.querySelectorAll(".sort-indicator").forEach(span => span.textContent = "");
+
+      // ✅ 현재 클릭한 헤더에 화살표 표시
+      const indicator = header.querySelector(".sort-indicator");
+      indicator.textContent = currentOrder === "asc" ? "▲" : "▼";
+
+      sortTable(key, currentOrder);
+    });
+  });
+
+  function sortTable(key, order) {
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+
+    rows.sort((a, b) => {
+      let valA, valB;
+
+      if (key === "hangul") {
+        valA = a.querySelector(".word-hangul").textContent.trim();
+        valB = b.querySelector(".word-hangul").textContent.trim();
+      } else if (key === "eng") {
+        valA = a.children[2].textContent.trim();
+        valB = b.children[2].textContent.trim();
+      } else if (key === "lastUpdate") {
+        valA = a.children[4].textContent.trim();
+        valB = b.children[4].textContent.trim();
+      }
+
+      if (valA < valB) return order === "asc" ? -1 : 1;
+      if (valA > valB) return order === "asc" ? 1 : -1;
+      return 0;
+    });
+
+    // 재정렬된 행 추가
+    tbody.innerHTML = "";
+    rows.forEach((row, idx) => {
+      row.children[0].textContent = idx + 1; // 번호 다시 매기기
+      tbody.appendChild(row);
+    });
+  }
+
+  async function loadWordList() {
+    const delYn = document.querySelector('input[name="delYnFilter"]:checked').value;
+
+    try {
+      const response = await fetch(`/words/search?delYn=${delYn}&query=`);
+      const data = await response.json();
+
+      saveBtn.disabled = ( data.length === 0 ? false : true);
+
+      refreshTable(data);
+    } catch(e) {
+      console.error("검색 요청 실패:", e);
+    }
+  }
 </script>
 
 </body>

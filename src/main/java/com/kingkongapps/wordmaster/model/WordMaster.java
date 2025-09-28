@@ -1,13 +1,11 @@
 package com.kingkongapps.wordmaster.model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "tb_word_master")
@@ -23,21 +21,43 @@ public class WordMaster {
     private String hangul;
     private String eng;
 
+    @Column(name = "eng_short")
+    private String engShort;
+
     @Column(name = "del_yn", length = 1)
     private String delYn = "N";
 
-    @OneToMany(mappedBy = "master", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference
-    @OrderBy("engShort ASC")
-    private List<WordDetail> details = new ArrayList<>();
+    /** ✅ 최초 등록 시각 */
+    @Column(name = "first_update", updatable = false)
+    private LocalDateTime firstUpdate;
 
+    /** ✅ 마지막 수정 시각 */
+    @Column(name = "last_update")
+    private LocalDateTime lastUpdate;
 
-    public void addDetail(WordDetail detail) {
-        details.add(detail);
-        detail.setMaster(this);
+//    @OneToMany(mappedBy = "master", cascade = CascadeType.ALL, orphanRemoval = true)
+//    @JsonManagedReference
+//    @OrderBy("engShort ASC")
+//    private List<WordDetail> details = new ArrayList<>();
+
+//    public void addDetail(WordDetail detail) {
+//        details.add(detail);
+//        detail.setMaster(this);
+//    }
+
+    /** ✅ 생성될 때 자동으로 최초 시각을 기록 */
+    @PrePersist
+    public void onCreate() {
+        this.firstUpdate = LocalDateTime.now();
+        this.lastUpdate = LocalDateTime.now();
     }
 
-    // equals, hashCode는 ID만 기준으로 (Lombok @EqualsAndHashCode(onlyExplicitlyIncluded = true) 추천)
+    /** ✅ 수정될 때마다 마지막 수정 시각 업데이트 */
+    @PreUpdate
+    public void onUpdate() {
+        this.lastUpdate = LocalDateTime.now();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -52,7 +72,6 @@ public class WordMaster {
 
     @Override
     public String toString() {
-        return "id=" + id + ", hangul=" + hangul + ", eng=" + eng;
+        return "id=" + id + ", hangul=" + hangul + ", eng=" + eng + ", engShort=" + engShort;
     }
 }
-

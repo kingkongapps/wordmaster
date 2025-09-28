@@ -4,53 +4,125 @@
   <meta charset="UTF-8">
   <title>단어/용어사전</title>
   <style>
-    /* 전체 화면 100% */
     html, body {
-        margin: 0;
-        padding: 0;
-        height: 100%;
-        width: 100%;
-        overflow: hidden; /* 최상위 스크롤 제거 */
-        font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
     }
 
-    /* 왼쪽, 오른쪽 iframe 컨테이너 */
     .container {
-        display: flex;
-        height: 100%;
-        width: 100%;
+      display: flex;
+      height: 100%;
+      width: 100%;
     }
 
-  .left {
-      flex: 5; /* 30% 비율 */
+    .left {
+      width: 40%;
+      min-width: 200px;
       border: 1px solid #333;
       box-sizing: border-box;
-  }
+    }
 
-  .right {
-      flex: 5; /* 70% 비율 */
+    .right {
+      flex: 1;
       border: 1px solid #333;
       box-sizing: border-box;
-  }
+    }
 
     iframe {
-        width: 100%;
-        height: 100%;
-        border: none;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .divider {
+      width: 5px;
+      background: #ccc;
+      cursor: col-resize;
+      transition: background 0.2s;
+    }
+
+    .divider:hover {
+      background: #999;
+    }
+
+    .divider.dragging {
+      background: #666;
+    }
+
+    /* ✅ 드래그 중 iframe 차단용 투명 오버레이 */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      cursor: col-resize;
     }
   </style>
 </head>
 <body>
 <div class="container">
-  <!-- 왼쪽 단어사전 iframe -->
-  <div class="left">
-    <iframe src="/meta/word-list" name="wordFrame"></iframe>
+  <div class="left" id="leftPane">
+    <iframe src="/words/word-list" name="wordFrame"></iframe>
   </div>
 
-  <!-- 오른쪽 용어사전 iframe -->
-  <div class="right">
-    <iframe src="/meta/term-list" name="termFrame"></iframe>
+  <div class="divider" id="divider"></div>
+
+  <div class="right" id="rightPane">
+    <iframe src="/terms/term-list" name="termFrame"></iframe>
   </div>
 </div>
+
+<script>
+  const divider = document.getElementById("divider");
+  const leftPane = document.getElementById("leftPane");
+  const container = document.querySelector(".container");
+
+  let isDragging = false;
+  let overlay = null;
+
+  divider.addEventListener("mousedown", (e) => {
+    isDragging = true;
+    divider.classList.add("dragging");
+    document.body.style.userSelect = "none";
+
+    // ✅ iframe 이벤트 차단용 투명 오버레이 생성
+    overlay = document.createElement("div");
+    overlay.classList.add("overlay");
+    document.body.appendChild(overlay);
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!isDragging) return;
+
+    const containerRect = container.getBoundingClientRect();
+    let newWidth = e.clientX - containerRect.left;
+
+    // 최소/최대 범위 제한
+    if (newWidth < 200) newWidth = 200;
+    if (newWidth > containerRect.width - 200) newWidth = containerRect.width - 200;
+
+    leftPane.style.width = `${newWidth}px`;
+  });
+
+  document.addEventListener("mouseup", () => {
+    if (isDragging) {
+      isDragging = false;
+      divider.classList.remove("dragging");
+      document.body.style.userSelect = "auto";
+
+      // ✅ 드래그 끝나면 오버레이 제거
+      if (overlay) {
+        overlay.remove();
+        overlay = null;
+      }
+    }
+  });
+</script>
 </body>
 </html>

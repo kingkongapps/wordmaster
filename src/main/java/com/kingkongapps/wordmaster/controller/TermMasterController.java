@@ -1,16 +1,16 @@
 package com.kingkongapps.wordmaster.controller;
 
 import com.kingkongapps.wordmaster.model.TermMaster;
-import com.kingkongapps.wordmaster.model.WordDetail;
+import com.kingkongapps.wordmaster.model.WordMaster;
 import com.kingkongapps.wordmaster.repository.TermMasterRepository;
-import com.kingkongapps.wordmaster.repository.WordDetailRepository;
+import com.kingkongapps.wordmaster.repository.WordMasterRepository;
+import com.kingkongapps.wordmaster.util.DateUtil;
+import com.kingkongapps.wordmaster.util.StringUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @RestController
 @RequestMapping("/terms")
@@ -18,23 +18,44 @@ import java.util.Map;
 public class TermMasterController {
 
     private final TermMasterRepository termRepo;
-    private final WordDetailRepository wordDetailRepo;
+    private final WordMasterRepository wordMasterRepo;
 
     // ✅ 전체 목록 조회 (삭제되지 않은 것만)
     @GetMapping
     public ResponseEntity<List<TermMaster>> getAllTerms() {
-        return ResponseEntity.ok(termRepo.findAllByOrderByTermHangulAsc());
+        return ResponseEntity.ok(termRepo.findByDelYnOrderByTermHangulAsc("N"));
     }
 
     // 검색..
     @GetMapping("/search")
-    public List<TermMaster> searchTerms(@RequestParam("query") String query) {
-        return termRepo.findByTermHangulContainingOrderByTermHangul(query);
+    public List<Map<String,Object>> searchTerms(@RequestParam("delYn") String delYn, @RequestParam("query") String query) {
+        List<TermMaster> terms;
+        if( "Y".equals(delYn) ) {
+            terms = termRepo.findByDelYnOrderByLastUpdateDesc(delYn);
+        } else {
+            terms = termRepo.findByTermHangulContainingAndDelYnOrderByTermHangulAsc(query, delYn);
+        }
+
+        // null 체크
+        terms.removeIf(Objects::isNull); // 혹시 null 객체가 들어 있다면 제거
+        List<Map<String,Object>> termsMap = new ArrayList<>();
+        terms.forEach(t -> {
+            Map<String,Object> map = new HashMap<>();
+            map.put("id",           t.getId());
+            map.put("termHangul",   t.getTermHangul());
+            map.put("termEng",      t.getTermEng());
+            map.put("delYn",        t.getDelYn());
+            map.put("termCamel",    StringUtil.toCamelCase(t.getTermEng()));
+            map.put("termSnake",    StringUtil.toSnakeCase(t.getTermEng()));
+            map.put("firstUpdate",  DateUtil.getFirstUpdateFormatted(t.getFirstUpdate()));
+            map.put("lastUpdate" ,  DateUtil.getLastUpdateFormatted(t.getLastUpdate()));
+            termsMap.add(map);
+        });
+        return termsMap;
     }
 
     // 단어 검색...짧은 단어부터 매칭...
     @GetMapping("/words2")
-    @ResponseBody
     public String searchWords(@RequestParam("query") String query) {
         StringBuilder result = new StringBuilder();
         String remain = query;
@@ -48,7 +69,7 @@ public class TermMasterController {
                 System.out.println("sub=" + sub + ", len=" + len);
 
                 // DB에서 단어 검색
-                List<WordDetail> foundWords = wordDetailRepo.findByHangul(sub);
+                List<WordMaster> foundWords = wordMasterRepo.findByHangul(sub);
                 if (foundWords.size() > 0) {
                     // 찾은 단어를 결과에 추가
                     result.append(foundWords.get(0).getEngShort().toUpperCase()).append(" ");
@@ -85,7 +106,7 @@ public class TermMasterController {
                 String sub = remain.substring(0, len);
                 System.out.println("sub=" + sub + ", len=" + len + ", found=" + found);
 
-                List<WordDetail> foundWords = wordDetailRepo.findByHangul(sub);
+                List<WordMaster> foundWords = wordMasterRepo.findByHangul(sub);
                 if (foundWords.size() > 0) {
                     // 찾은 단어를 결과에 추가
                     result.append(foundWords.get(0).getEngShort().toUpperCase()).append(" ");
@@ -149,9 +170,6 @@ public class TermMasterController {
         resultMap.put("noWordFound", nfCount>0 ? "Y":"N");
         return resultMap;
     }
-
-
-
 
     // ✅ 단건 조회
     @GetMapping("/{id}")

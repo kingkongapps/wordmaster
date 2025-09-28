@@ -3,6 +3,8 @@ package com.kingkongapps.wordmaster.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "tb_term_master")
 @Getter
@@ -27,4 +29,25 @@ public class TermMaster {
 
     @Column(length = 1)
     private String delYn = "N"; // 삭제 여부 (기본값: N)
+
+    /** ✅ 최초 등록 시각 */
+    @Column(name = "first_update", updatable = false)
+    private LocalDateTime firstUpdate;
+
+    /** ✅ 마지막 수정 시각 */
+    @Column(name = "last_update")
+    private LocalDateTime lastUpdate;
+
+    /** ✅ insert 시 자동 설정 */
+    @PrePersist
+    public void onCreate() {
+        this.firstUpdate = LocalDateTime.now();
+        this.lastUpdate = LocalDateTime.now();
+    }
+
+    /** ✅ update 시 자동 갱신 */
+    @PreUpdate
+    public void onUpdate() {
+        this.lastUpdate = LocalDateTime.now();
+    }
 }
