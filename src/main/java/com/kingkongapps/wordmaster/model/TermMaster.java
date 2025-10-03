@@ -27,6 +27,9 @@ public class TermMaster {
     @Column(length = 1000)
     private String termDesc; // 용어 설명
 
+    @Column(nullable = false, length = 200)
+    private String termDataType; // 용어 데이터 타입+길이
+
     @Column(length = 1)
     private String delYn = "N"; // 삭제 여부 (기본값: N)
 

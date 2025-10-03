@@ -55,10 +55,12 @@
     }
 
     /* 각 열의 폭 지정 */
-    .term-table td:nth-child(1) { width: 100px; }
-    .term-table td:nth-child(2) { width: 250px; }
-    .term-table td:nth-child(3) { width: 100px; }
-    .term-table td:nth-child(4) { width: 250px; }
+    .term-table td:nth-child(1) { width: 80px; }
+    .term-table td:nth-child(2) { width: 150px; }
+    .term-table td:nth-child(3) { width: 80px; }
+    .term-table td:nth-child(4) { width: 150px; }
+    .term-table td:nth-child(5) { width: 80px; }
+    .term-table td:nth-child(6) { width: 150px; }
 
     a {
       color: red;
@@ -144,13 +146,15 @@
     <table class="term-table">
       <tr>
         <td>용어(한글):</td>
-        <td><input type="text" name="hangul"  id="hangulInput" required size="30"></td>
+        <td><input type="text" name="hangul"   id="hangulInput" required size="20"></td>
         <td>용어(영문):</td>
-        <td><input type="text" name="eng"     id="engInput" readonly size="30"></td>
+        <td><input type="text" name="eng"      id="engInput" readonly size="20"></td>
+        <td>Data Type:</td>
+        <td><input type="text" name="dataType" id="dataTypeInput" size="20"></td>
       </tr>
       <tr>
         <td>미등록 단어:</td>
-        <td colspan="3"><span id="unregister_word">**(괄호)안의 단어를 눌러 단어사전을 등록해 주세요**</span></td>
+        <td colspan="5"><span id="unregister_word">**(괄호)안의 단어를 눌러 단어사전을 등록해 주세요**</span></td>
       </tr>
     </table>
     <!-- ✅ 버튼 및 라디오 버튼 한 줄 배치 -->
@@ -179,9 +183,9 @@
     <tr>
       <th>No.</th>
       <th class="sortable" data-key="termHangul">용어(한글) <span class="sort-indicator"></span></th>
-      <th class="sortable" data-key="termEng">용어(대문자) <span class="sort-indicator"></span></th>
+      <th class="sortable" data-key="termEng">용어(영문) <span class="sort-indicator"></span></th>
       <th>용어(CamelCase)</th>
-      <th>용어(SnakeCase)</th>
+      <th>Data Type</th>
       <th class="sortable" data-key="lastUpdate">최종수정일 <span class="sort-indicator"></span></th>
     </tr>
     </thead>
@@ -201,7 +205,7 @@
 
       <td th:text="${term.termEng}"></td>
       <td th:text="${term.termCamel}"></td>
-      <td th:text="${term.termSnake}"></td>
+      <td th:text="${term.termDataType}"></td>
       <td th:text="${term.lastUpdate}" class="center-column"></td>
     </tr>
     </tbody>
@@ -212,6 +216,7 @@
 <script>
   const hanInput = document.getElementById("hangulInput");
   const engInput = document.getElementById("engInput");
+  const dataTypeInput = document.getElementById("dataTypeInput");
   const tbody    = document.querySelector("#resultTable tbody");
   const saveBtn  = document.getElementById("saveBtn");
   const unregisterWord = document.getElementById("unregister_word");
@@ -235,12 +240,12 @@
 
     debounceTimer = setTimeout(async() => {
       let term_found = false;
+      let dataTerms;
       try {
         const response = await fetch(`/terms/search?delYn=N&query=${encodeURIComponent(query)}`);
-        const data = await response.json();
-        term_found = (data.length === 0 ? false : true);
+        dataTerms = await response.json();
 
-        refreshTable(data);
+        refreshTable(dataTerms);
 
       } catch(e) {
         console.error("검색 요청 실패:", e);
@@ -256,11 +261,20 @@
         engInput.value           = data.termEng;
         unregisterWord.innerHTML = data.termNoWordLink + (data.noWordFound === "Y" ? "&nbsp;&nbsp; <- (괄호)안의 단어를 눌러 단어사전을 등록해 주세요." : "");
 
+        // 정확히 일치하는 단어가 있으면 버튼 disable(입력 방지), 다른 단어는 입력
+        const eng = data.termEng;
+        for (let i = 0; i < dataTerms.length; i++) {
+          if (eng === dataTerms[i].termEng) {
+            term_found = true;
+            break;
+          }
+        }
+
         // 미등록 단어가 있으면 버튼을 활성화, 모두 등록되었으면 비활성화
         if( data.noWordFound === "Y" ) {
           saveBtn.disabled = true;
         } else {
-          saveBtn.disabled = ( term_found ? true : false);
+          saveBtn.disabled = term_found;
         }
       } catch(e) {
         console.error("단어검색 요청 실패:", e);
@@ -271,15 +285,24 @@
 
   //저장...
   saveBtn.addEventListener("click", async () => {
-    const hangul = document.getElementById("hangulInput").value.trim();
-    const eng    = document.getElementById("engInput").value.trim();
+    const hangul   = document.getElementById("hangulInput").value.trim();
+    const eng      = document.getElementById("engInput").value.trim();
+    const dataType = document.getElementById("dataTypeInput").value.trim();
 
     if (!hangul) {
       alert("용어(한글)를 입력하세요.");
       return;
     }
+    if (!eng) {
+      alert("용어(영문)을 입력하세요.");
+      return;
+    }
+    if (!dataType) {
+      alert("Data Type을 입력하세요.");
+      return;
+    }
 
-    const data = { termHangul: hangul, termEng: eng };
+    const data = { termHangul: hangul, termEng: eng, termDataType: dataType };
 
     try {
       let response;
@@ -382,14 +405,14 @@
       }
       row.appendChild(tdCamel);
 
-      // ✅ SnakeCase
-      const tdSnake = document.createElement("td");
-      tdSnake.textContent = toSnakeCase(item.termEng);
+      // ✅ DataType
+      const tdDataType = document.createElement("td");
+      tdDataType.textContent = item.termDataType;
       if (isDeleted) {
-        tdSnake.style.color = "red";
-        tdSnake.style.textDecoration = "line-through";
+        tdDataType.style.color = "red";
+        tdDataType.style.textDecoration = "line-through";
       }
-      row.appendChild(tdSnake);
+      row.appendChild(tdDataType);
 
       // ✅ 최종 수정일
       const tdDate = document.createElement("td");

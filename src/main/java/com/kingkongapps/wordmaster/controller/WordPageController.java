@@ -65,6 +65,7 @@ public class WordPageController {
             map.put("delYn",        t.getDelYn());
             map.put("termCamel",    StringUtil.toCamelCase(t.getTermEng()));
             map.put("termSnake",    StringUtil.toSnakeCase(t.getTermEng()));
+            map.put("termDataType", t.getTermDataType());
             map.put("firstUpdate",  DateUtil.getFirstUpdateFormatted(t.getFirstUpdate()));
             map.put("lastUpdate" ,  DateUtil.getLastUpdateFormatted(t.getLastUpdate()));
             termsMap.add(map);

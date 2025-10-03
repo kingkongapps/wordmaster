@@ -23,4 +23,6 @@ public interface TermMasterRepository extends JpaRepository<TermMaster, Long> {
 
     List<TermMaster> findByDelYnOrderByLastUpdateDesc(String delYn);
 
+    List<TermMaster> findByTermEng(String column);
+
 }

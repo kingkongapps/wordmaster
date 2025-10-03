@@ -47,6 +47,7 @@ public class TermMasterController {
             map.put("delYn",        t.getDelYn());
             map.put("termCamel",    StringUtil.toCamelCase(t.getTermEng()));
             map.put("termSnake",    StringUtil.toSnakeCase(t.getTermEng()));
+            map.put("termDataType", t.getTermDataType());
             map.put("firstUpdate",  DateUtil.getFirstUpdateFormatted(t.getFirstUpdate()));
             map.put("lastUpdate" ,  DateUtil.getLastUpdateFormatted(t.getLastUpdate()));
             termsMap.add(map);
@@ -109,7 +110,7 @@ public class TermMasterController {
                 List<WordMaster> foundWords = wordMasterRepo.findByHangul(sub);
                 if (foundWords.size() > 0) {
                     // 찾은 단어를 결과에 추가
-                    result.append(foundWords.get(0).getEngShort().toUpperCase()).append(" ");
+                    result.append(foundWords.get(0).getEngShort()).append(" ");
                     // 남은 문자열로 갱신
                     remain = remain.substring(len);
                     found = true;
@@ -183,7 +184,8 @@ public class TermMasterController {
     @PostMapping
     public ResponseEntity<TermMaster> createTerm(@RequestBody TermMaster term) {
         term.setDelYn("N"); // 기본값 설정
-        term.setTermEng(term.getTermEng().toUpperCase());
+        term.setTermEng(term.getTermEng().toLowerCase());
+        term.setTermDataType(term.getTermDataType().toLowerCase());
         return ResponseEntity.ok(termRepo.save(term));
     }
 
@@ -211,4 +213,21 @@ public class TermMasterController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+
+
+    @GetMapping("/comment")
+    @ResponseBody
+    public Map<String,String> searchTermHangul(@RequestParam("column") String column) {
+        Map<String,String> resultMap = new HashMap<>();
+
+        List<TermMaster> list = termRepo.findByTermEng(column);
+        if( list.size()>0) {
+            TermMaster term = list.get(0);
+            resultMap.put("termHangul", term.getTermHangul());
+        } else {
+            resultMap.put("termHangul", "");
+        }
+        return resultMap;
+    }
+
 }
